@@ -50,7 +50,7 @@ func TestRunnerCapturesOutputAndCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitForPID(t, runs, run.ID)
-	waitForLog(t, runs, run.ID)
+	waitForOutput(t, runs, run.ID, "out\n", "err\n")
 	if err := runs.Cancel(run.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -172,28 +172,54 @@ func waitForPID(t *testing.T, runs *Runner, id string) {
 	t.Fatal("run did not start a process")
 }
 
-func waitForLog(t *testing.T, runs *Runner, id string) {
+func waitForOutput(t *testing.T, runs *Runner, id string, expected ...string) {
 	t.Helper()
 	subscription, err := runs.Subscribe(id, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer subscription.Unsubscribe()
-	for _, event := range subscription.Events {
-		if event.Type == "log" {
+
+	var output strings.Builder
+	appendLog := func(event domain.Event) {
+		if event.Type != "log" {
 			return
 		}
+		var entry domain.LogEntry
+		if err := json.Unmarshal(event.Data, &entry); err != nil {
+			t.Fatal(err)
+		}
+		output.WriteString(entry.Text)
 	}
+	containsExpected := func() bool {
+		for _, text := range expected {
+			if !strings.Contains(output.String(), text) {
+				return false
+			}
+		}
+		return true
+	}
+	for _, event := range subscription.Events {
+		appendLog(event)
+	}
+	if containsExpected() {
+		return
+	}
+
 	timer := time.NewTimer(time.Second)
 	defer timer.Stop()
 	for {
 		select {
-		case event := <-subscription.Updates:
-			if event.Type == "log" {
+		case event, open := <-subscription.Updates:
+			if !open {
+				t.Fatalf("run output = %q, want %q", output.String(), expected)
+			}
+			appendLog(event)
+			if containsExpected() {
 				return
 			}
 		case <-timer.C:
-			t.Fatal("run did not emit log output")
+			t.Fatalf("run output = %q, want %q", output.String(), expected)
 		}
 	}
 }
