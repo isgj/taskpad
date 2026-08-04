@@ -21,6 +21,15 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify tag is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME does not point to a commit on main"
+            exit 1
+          fi
 
       - name: Set up Go
         uses: actions/setup-go@v6
@@ -47,6 +56,9 @@ jobs:
 
       - name: Verify release source
         run: npm run verify
+
+      - name: Race-test backend
+        run: npm run race
 
       - name: Browser and accessibility smoke tests
         run: npm run test:e2e
