@@ -1,0 +1,268 @@
+:host {
+  display: block;
+}
+
+.task-dialog {
+  color: var(--mat-sys-on-surface);
+}
+
+.dialog-header {
+  align-items: start;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 1.35rem 1.5rem 1.1rem;
+}
+
+.dialog-header h2,
+.dialog-header p {
+  margin: 0;
+}
+
+.dialog-header h2 {
+  font: var(--mat-sys-headline-small);
+  font-weight: 650;
+  letter-spacing: 0;
+  padding: 0;
+}
+
+.dialog-header p {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  margin-top: 0.25rem;
+}
+
+.dialog-content {
+  display: grid;
+  gap: 1.1rem;
+  padding: 1.5rem !important;
+}
+
+.two-column,
+.execution-options {
+  display: grid;
+  gap: 1rem;
+}
+
+.two-column {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.execution-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.field-group {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.section-label,
+.environment-heading h3,
+.parameter-heading h3 {
+  font: var(--mat-sys-label-large);
+  font-weight: 600;
+}
+
+.field-group mat-form-field,
+.script-group mat-form-field,
+.tags-field mat-form-field,
+.environment-row mat-form-field,
+.parameter-fields mat-form-field,
+.parameter-options mat-form-field {
+  width: 100%;
+}
+
+.tags-field {
+  display: grid;
+}
+
+.tag-error {
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-small);
+  margin: -0.75rem 1rem 0;
+}
+
+.field-label-row,
+.environment-heading {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.language-badge {
+  color: var(--mat-sys-primary);
+  font: 600 var(--mat-sys-label-small);
+  letter-spacing: 0.08em;
+}
+
+.code-input {
+  font-family: var(--taskpad-mono-font);
+}
+
+.shell-script {
+  line-height: 1.55;
+  min-height: 9.5rem;
+  resize: vertical;
+}
+
+.environment-section,
+.parameter-section {
+  display: grid;
+  gap: 0.8rem;
+  margin-top: 0.25rem;
+}
+
+.environment-heading h3,
+.parameter-heading h3,
+.environment-heading p,
+.parameter-heading p,
+.empty-environment,
+.empty-parameters {
+  margin: 0;
+}
+
+.environment-heading p,
+.parameter-heading p,
+.empty-environment,
+.empty-parameters {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.environment-heading button,
+.parameter-heading button {
+  color: var(--mat-sys-primary);
+}
+
+.environment-list,
+.parameter-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.environment-row {
+  align-items: start;
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: minmax(8rem, 0.72fr) minmax(10rem, 1.28fr) auto;
+}
+
+.remove-environment {
+  margin-top: 0.2rem;
+}
+
+.parameter-heading {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.parameter-row {
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.4rem;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.75rem;
+}
+
+.parameter-fields {
+  align-items: start;
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: minmax(9rem, 0.75fr) minmax(12rem, 1.25fr) auto;
+}
+
+.parameter-options {
+  align-items: center;
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: minmax(12rem, 1fr) auto auto;
+}
+
+.remove-parameter {
+  margin-top: 0.2rem;
+}
+
+.empty-environment,
+.empty-parameters {
+  border: 1px dashed var(--mat-sys-outline-variant);
+  border-radius: 0.4rem;
+  padding: 0.8rem 1rem;
+}
+
+.environment-error,
+.parameter-error {
+  color: var(--mat-sys-error);
+  margin: -0.5rem 0 0;
+}
+
+.execution-options {
+  align-items: center;
+}
+
+.timeout-field {
+  max-width: 18rem;
+}
+
+.execution-setting {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.execution-setting small {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+mat-divider {
+  margin-block: 0.15rem;
+}
+
+mat-dialog-actions {
+  gap: 0.5rem;
+  padding: 0.9rem 1.5rem;
+}
+
+@media (max-width: 42rem) {
+  .two-column,
+  .execution-options {
+    grid-template-columns: 1fr;
+  }
+
+  .environment-heading,
+  .parameter-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .environment-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .environment-row mat-form-field:nth-child(2) {
+    grid-column: 1;
+  }
+
+  .remove-environment {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .parameter-fields,
+  .parameter-options {
+    grid-template-columns: 1fr;
+  }
+
+  .remove-parameter {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .execution-setting {
+    justify-self: start;
+  }
+}

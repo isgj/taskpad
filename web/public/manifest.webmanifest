@@ -1,0 +1,23 @@
+{
+  "name": "TaskPad",
+  "short_name": "TaskPad",
+  "description": "A local dashboard for running and monitoring trusted command tasks.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#300a24",
+  "theme_color": "#300a24",
+  "icons": [
+    {
+      "src": "taskpad-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "taskpad-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

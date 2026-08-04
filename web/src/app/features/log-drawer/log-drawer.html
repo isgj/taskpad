@@ -1,0 +1,138 @@
+<section class="log-drawer" aria-labelledby="log-title">
+  <header>
+    <div class="header-main">
+      <p class="eyebrow">{{ run()?.status === 'running' ? 'LIVE RUN' : 'RUN LOGS' }}</p>
+      <h2 id="log-title">{{ run()?.task?.taskName ?? 'Command output' }}</h2>
+      <div class="run-status" aria-live="polite">
+        @if (run()?.status === 'running' && !connected() && !paused()) {
+          <mat-spinner diameter="16" />
+          Reconnecting…
+        } @else {
+          <span class="status-dot" [class.active]="run()?.status === 'running'"></span>
+          {{ paused() ? 'Paused' : statusLabel() }}
+        }
+      </div>
+      @if (run(); as currentRun) {
+        <dl class="run-metadata">
+          <div>
+            <dt>Started</dt>
+            <dd>
+              <time [attr.datetime]="currentRun.startedAt">
+                {{ currentRun.startedAt | date: 'MMM d, HH:mm:ss' }}
+              </time>
+            </dd>
+          </div>
+          @if (currentRun.endedAt) {
+            <div>
+              <dt>Finished</dt>
+              <dd>
+                <time [attr.datetime]="currentRun.endedAt">
+                  {{ currentRun.endedAt | date: 'MMM d, HH:mm:ss' }}
+                </time>
+              </dd>
+            </div>
+          }
+          @if (currentRun.status === 'running' && currentRun.pid !== null) {
+            <div>
+              <dt>PID</dt>
+              <dd>{{ currentRun.pid }}</dd>
+            </div>
+          }
+          @if (currentRun.status !== 'running') {
+            <div>
+              <dt>Exit code</dt>
+              <dd>{{ currentRun.exitCode ?? '—' }}</dd>
+            </div>
+          }
+        </dl>
+      }
+    </div>
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Close log drawer"
+      matTooltip="Close logs"
+      (click)="closed.emit()"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </header>
+
+  <mat-divider />
+
+  <div class="controls" aria-label="Log controls">
+    @if (run()?.status === 'running') {
+      @if (paused()) {
+        <button mat-stroked-button type="button" (click)="resume()">
+          <mat-icon>play_arrow</mat-icon>
+          Resume stream
+        </button>
+      } @else {
+        <button mat-stroked-button type="button" (click)="pause()">
+          <mat-icon>pause</mat-icon>
+          Pause stream
+        </button>
+      }
+    }
+    <mat-checkbox [checked]="autoscroll()" (change)="setAutoscroll($event.checked)">
+      Autoscroll
+    </mat-checkbox>
+    <mat-checkbox [checked]="showStderr()" (change)="setShowStderr($event.checked)">
+      Show stderr
+    </mat-checkbox>
+    <button mat-button type="button" (click)="clear()">
+      <mat-icon>clear_all</mat-icon>
+      Clear view
+    </button>
+    @if (run()?.status === 'running') {
+      <button
+        mat-button
+        type="button"
+        class="cancel-button"
+        [disabled]="canceling()"
+        [showProgress]="canceling()"
+        (click)="cancel()"
+      >
+        <mat-icon>stop</mat-icon>
+        {{ canceling() ? 'Canceling' : 'Cancel run' }}
+        <mat-spinner progressIndicator diameter="18" />
+      </button>
+    }
+  </div>
+
+  <div #logViewport class="log-viewport" role="log" aria-label="Command output">
+    @if (hiddenLineCount() > 0) {
+      <div class="notice">
+        [taskpad] {{ hiddenLineCount() }} earlier log lines hidden. Showing the latest
+        {{ maxDisplayedLines }} lines.
+      </div>
+    }
+    @for (notice of notices(); track $index) {
+      <div class="notice">[taskpad] {{ notice }}</div>
+    }
+    @for (entry of visibleEntries(); track entry) {
+      <span class="log-entry" [class.stderr]="entry.stream === 'stderr'">
+        @for (segment of entry.segments; track $index) {
+          <span
+            [class.ansi-bold]="segment.bold"
+            [class.ansi-dim]="segment.dim"
+            [class.ansi-italic]="segment.italic"
+            [class.ansi-hidden]="segment.hidden"
+            [style.color]="segment.foreground"
+            [style.background-color]="segment.background"
+            [style.text-decoration-line]="segment.textDecoration"
+            >{{ segment.text }}</span
+          >
+        }
+      </span>
+    } @empty {
+      <span class="placeholder">
+        @if (!showStderr() && entries().length > 0) {
+          No stdout output. Stderr is hidden.
+        } @else {
+          {{ run()?.status === 'running' ? 'Waiting for output…' : 'No output recorded.' }}
+        }
+      </span>
+    }
+  </div>
+</section>

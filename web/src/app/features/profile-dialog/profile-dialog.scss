@@ -1,0 +1,11 @@
+.dialog-content {
+  display: grid;
+  gap: 0.5rem;
+  min-width: min(30rem, 75vw);
+  padding-top: 0.5rem;
+}
+
+.supporting-text {
+  color: var(--mat-sys-on-surface-variant);
+  margin-top: 0;
+}

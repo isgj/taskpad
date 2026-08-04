@@ -1,0 +1,10 @@
+/dist/
+/internal/webui/dist/
+/tmp/
+*.log
+*.out
+coverage/
+web/node_modules/
+web/.angular/
+web/coverage/
+.DS_Store

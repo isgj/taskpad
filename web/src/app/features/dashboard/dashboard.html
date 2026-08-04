@@ -1,0 +1,356 @@
+<main class="dashboard" aria-labelledby="dashboard-title">
+  @if (store.loading()) {
+    <section class="center-state" aria-live="polite">
+      <mat-spinner diameter="36" />
+      <p>Loading profiles…</p>
+    </section>
+  } @else if (!store.selectedProfile()) {
+    <section class="onboarding">
+      <p class="eyebrow">LOCAL COMMAND WORKSPACE</p>
+      <h1 id="dashboard-title">Create a profile to get started</h1>
+      <p>
+        Group command tasks into profiles, run independent jobs in parallel, and follow their output
+        live without leaving the dashboard.
+      </p>
+      <button mat-flat-button type="button" (click)="createProfile()">
+        <mat-icon>add</mat-icon>
+        Create first profile
+      </button>
+    </section>
+  } @else {
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">CURRENT PROFILE</p>
+        <h1 id="dashboard-title">{{ store.selectedProfile()!.name }}</h1>
+        @if (store.selectedProfile()!.description) {
+          <p class="profile-description">{{ store.selectedProfile()!.description }}</p>
+        }
+      </div>
+      <button mat-flat-button type="button" (click)="createTask()">
+        <mat-icon>add</mat-icon>
+        New task
+      </button>
+    </header>
+
+    @if (store.selectedProfile()!.tasks.length === 0) {
+      <section class="empty-state">
+        <div class="empty-mark" aria-hidden="true">$</div>
+        <h2>No command tasks yet</h2>
+        <p>Add a Bash command, choose its working directory and environment, then run it here.</p>
+        <button mat-stroked-button type="button" (click)="createTask()">
+          <mat-icon>add</mat-icon>
+          Add a command task
+        </button>
+      </section>
+    } @else {
+      <section class="task-discovery" aria-label="Task discovery">
+        <div class="discovery-controls">
+          <mat-form-field class="task-search" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Search tasks</mat-label>
+            <mat-icon matPrefix>search</mat-icon>
+            <input matInput type="search" autocomplete="off" [formField]="filterForm.query" />
+            @if (filterModel().query) {
+              <button
+                mat-icon-button
+                matSuffix
+                type="button"
+                aria-label="Clear task search"
+                matTooltip="Clear search"
+                (click)="clearSearch()"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            }
+          </mat-form-field>
+
+          <span class="result-count" aria-live="polite">
+            {{ filteredTasks().length }} of {{ tasks().length }} tasks
+          </span>
+
+          <mat-checkbox
+            class="running-filter"
+            [checked]="runningOnly()"
+            (change)="runningOnly.set($event.checked)"
+          >
+            Running only
+          </mat-checkbox>
+
+          <mat-button-toggle-group
+            class="view-toggle"
+            aria-label="Task view"
+            [hideSingleSelectionIndicator]="true"
+            [value]="viewMode()"
+            (valueChange)="setViewMode($event)"
+          >
+            <mat-button-toggle value="grid" aria-label="Grid view" matTooltip="Grid view">
+              <mat-icon>grid_view</mat-icon>
+            </mat-button-toggle>
+            <mat-button-toggle value="compact" aria-label="Compact view" matTooltip="Compact view">
+              <mat-icon>view_list</mat-icon>
+            </mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+
+        @if (availableTags().length > 0) {
+          <div class="tag-filters">
+            <span class="tag-filter-label">Tags</span>
+            <mat-chip-listbox
+              multiple
+              aria-label="Filter tasks by tag"
+              [value]="activeTags()"
+              (change)="selectTags($event)"
+            >
+              @for (tag of availableTags(); track tag) {
+                <mat-chip-option [value]="tag">{{ tag }}</mat-chip-option>
+              }
+            </mat-chip-listbox>
+            @if (activeTags().length > 0) {
+              <button
+                mat-icon-button
+                type="button"
+                aria-label="Clear tag filters"
+                matTooltip="Clear tag filters"
+                (click)="selectedTags.set([])"
+              >
+                <mat-icon>filter_alt_off</mat-icon>
+              </button>
+            }
+          </div>
+        }
+      </section>
+
+      @if (filteredTasks().length === 0) {
+        <section class="filtered-empty-state" aria-live="polite">
+          <mat-icon aria-hidden="true">filter_list_off</mat-icon>
+          <h2>No matching tasks</h2>
+          <p>Adjust or clear the active filters.</p>
+          <button mat-stroked-button type="button" (click)="clearFilters()">
+            <mat-icon>filter_alt_off</mat-icon>
+            Clear filters
+          </button>
+        </section>
+      } @else {
+        <section
+          class="task-grid"
+          aria-label="Command tasks"
+          cdkDropList
+          [cdkDropListData]="filteredTasks()"
+          [cdkDropListDisabled]="tasks().length < 2 || store.saving()"
+          [cdkDropListOrientation]="taskDropOrientation()"
+          [class.compact-view]="viewMode() === 'compact'"
+          (cdkDropListDropped)="dropTask($event)"
+        >
+          @for (task of filteredTasks(); track task.id) {
+            @let activeRun = store.runForTask(task.id);
+            @let latestRun = store.latestRunForTask(task.id);
+            <mat-card
+              class="task-card"
+              appearance="outlined"
+              cdkDrag
+              [cdkDragData]="task"
+              [class.has-tags]="task.tags.length > 0"
+              [class.requires-sudo]="task.requiresSudo"
+            >
+              <header class="task-card-header">
+                <button
+                  class="task-drag-handle"
+                  mat-icon-button
+                  cdkDragHandle
+                  type="button"
+                  [attr.aria-label]="'Drag to reorder ' + task.name"
+                  matTooltip="Drag to reorder"
+                >
+                  <mat-icon>drag_indicator</mat-icon>
+                </button>
+                <span
+                  class="task-icon"
+                  [attr.aria-label]="task.requiresSudo ? 'Sudo task' : 'Shell task'"
+                  [matTooltip]="task.requiresSudo ? 'Runs with sudo' : 'Runs in a local shell'"
+                >
+                  <mat-icon aria-hidden="true">
+                    {{ task.requiresSudo ? 'admin_panel_settings' : 'terminal' }}
+                  </mat-icon>
+                </span>
+                <div class="task-heading">
+                  <h2>{{ task.name }}</h2>
+                  <p>{{ task.workingDirectory || 'Local shell' }}</p>
+                </div>
+                @if (viewMode() === 'compact' && task.tags.length > 0) {
+                  <mat-chip-set
+                    class="compact-task-tags"
+                    [attr.aria-label]="'Tags for ' + task.name + ': ' + task.tags.join(', ')"
+                    [matTooltip]="task.tags.join(', ')"
+                  >
+                    @for (tag of task.tags; track tag; let index = $index) {
+                      @if (index < 2) {
+                        <mat-chip>{{ tag }}</mat-chip>
+                      }
+                    }
+                    @if (task.tags.length > 2) {
+                      <mat-chip>+{{ task.tags.length - 2 }}</mat-chip>
+                    }
+                  </mat-chip-set>
+                }
+                <mat-chip-set aria-label="Task status">
+                  <mat-chip
+                    [class.running-chip]="activeRun?.status === 'running'"
+                    [class.disabled-chip]="!task.enabled"
+                  >
+                    {{
+                      activeRun?.status === 'running'
+                        ? 'Running'
+                        : task.enabled
+                          ? 'Ready'
+                          : 'Disabled'
+                    }}
+                  </mat-chip>
+                </mat-chip-set>
+                @if (viewMode() !== 'compact') {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    [attr.aria-label]="'Actions for ' + task.name"
+                    [matMenuTriggerFor]="taskActionsMenu"
+                  >
+                    <mat-icon>more_vert</mat-icon>
+                  </button>
+                }
+              </header>
+              <mat-menu #taskActionsMenu="matMenu">
+                <button
+                  mat-menu-item
+                  type="button"
+                  [disabled]="!canMoveTask(task, -1) || store.saving()"
+                  (click)="moveTask(task, -1)"
+                >
+                  <mat-icon>arrow_upward</mat-icon>
+                  <span>Move earlier</span>
+                </button>
+                <button
+                  mat-menu-item
+                  type="button"
+                  [disabled]="!canMoveTask(task, 1) || store.saving()"
+                  (click)="moveTask(task, 1)"
+                >
+                  <mat-icon>arrow_downward</mat-icon>
+                  <span>Move later</span>
+                </button>
+                <mat-divider />
+                <button mat-menu-item type="button" (click)="editTask(task)">
+                  <mat-icon>edit</mat-icon>
+                  <span>Edit task</span>
+                </button>
+                <button mat-menu-item type="button" (click)="deleteTask(task)">
+                  <mat-icon>delete</mat-icon>
+                  <span>Delete task</span>
+                </button>
+              </mat-menu>
+
+              <mat-card-content>
+                @if (task.tags.length > 0) {
+                  <mat-chip-set class="task-tags" [attr.aria-label]="'Tags for ' + task.name">
+                    @for (tag of task.tags; track tag) {
+                      <mat-chip>{{ tag }}</mat-chip>
+                    }
+                  </mat-chip-set>
+                }
+                @if (task.description) {
+                  <p class="task-description">{{ task.description }}</p>
+                } @else {
+                  <p class="task-description empty-description">No description provided.</p>
+                }
+                <div class="task-details">
+                  <span>
+                    <mat-icon>timer</mat-icon>
+                    {{ task.timeoutSeconds ? task.timeoutSeconds + 's timeout' : 'No timeout' }}
+                  </span>
+                  <span>
+                    <mat-icon>update</mat-icon>
+                    Updated {{ task.updatedAt | date: 'short' }}
+                  </span>
+                  @if (task.requiresSudo) {
+                    <span>
+                      <mat-icon>admin_panel_settings</mat-icon>
+                      Sudo
+                    </span>
+                  }
+                  @if ((task.parameters?.length ?? 0) > 0) {
+                    <span>
+                      <mat-icon>tune</mat-icon>
+                      {{ task.parameters!.length }}
+                      {{ task.parameters!.length === 1 ? 'parameter' : 'parameters' }}
+                    </span>
+                  }
+                </div>
+              </mat-card-content>
+
+              <mat-divider />
+
+              <mat-card-actions>
+                <span class="run-summary">
+                  @if (activeRun) {
+                    <mat-icon>schedule</mat-icon>
+                    Started {{ activeRun.startedAt | date: 'shortTime' }}
+                  } @else {
+                    <mat-icon>{{ task.enabled ? 'check_circle' : 'pause_circle' }}</mat-icon>
+                    {{ task.enabled ? 'Ready to run' : 'Task disabled' }}
+                  }
+                </span>
+                <span class="task-card-spacer"></span>
+                @if (latestRun) {
+                  <button mat-button type="button" (click)="store.openRun(latestRun)">
+                    <mat-icon>receipt_long</mat-icon>
+                    Logs
+                  </button>
+                }
+                <button
+                  matButton="filled"
+                  type="button"
+                  [attr.aria-label]="
+                    activeRun
+                      ? store.isRunCanceling(activeRun.id)
+                        ? 'Stopping ' + task.name
+                        : 'Stop ' + task.name
+                      : 'Run ' + task.name
+                  "
+                  [disabled]="
+                    (!activeRun && !task.enabled) ||
+                    (!!activeRun && store.isRunCanceling(activeRun.id))
+                  "
+                  [showProgress]="!!activeRun"
+                  [matTooltip]="
+                    !activeRun && !task.enabled ? 'Enable this task before running it' : ''
+                  "
+                  (click)="toggleTaskRun(task, activeRun)"
+                >
+                  <mat-icon>
+                    {{
+                      activeRun ? 'stop' : task.requiresSudo ? 'admin_panel_settings' : 'play_arrow'
+                    }}
+                  </mat-icon>
+                  {{ activeRun ? 'Stop' : 'Run' }}
+                  @if (activeRun) {
+                    <span class="run-button-progress" progressIndicator aria-hidden="true">
+                      <mat-spinner diameter="18" />
+                      <span>{{ store.isRunCanceling(activeRun.id) ? 'Stopping' : 'Stop' }}</span>
+                    </span>
+                  }
+                </button>
+                @if (viewMode() === 'compact') {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    [attr.aria-label]="'Actions for ' + task.name"
+                    [matMenuTriggerFor]="taskActionsMenu"
+                  >
+                    <mat-icon>more_vert</mat-icon>
+                  </button>
+                }
+              </mat-card-actions>
+            </mat-card>
+          }
+        </section>
+      }
+    }
+  }
+</main>

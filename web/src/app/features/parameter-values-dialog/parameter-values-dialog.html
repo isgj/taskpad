@@ -1,0 +1,43 @@
+<section class="parameter-dialog" aria-labelledby="parameter-dialog-title">
+  <header>
+    <span class="dialog-icon" aria-hidden="true"><mat-icon>tune</mat-icon></span>
+    <div>
+      <h2 id="parameter-dialog-title" mat-dialog-title>{{ data.task.name }}</h2>
+      <p>Run parameters</p>
+    </div>
+  </header>
+
+  <form (submit)="submit($event)">
+    <mat-dialog-content>
+      @for (parameter of parameters; track parameter.name) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ parameter.name }}</mat-label>
+          <input
+            class="parameter-input"
+            matInput
+            autocomplete="off"
+            spellcheck="false"
+            maxlength="65536"
+            [type]="parameter.secret ? 'password' : 'text'"
+            [required]="parameter.required"
+            [value]="values()[parameter.name]"
+            (input)="updateValue(parameter, $event)"
+          />
+          @if (errors().has(parameter.name)) {
+            <mat-error>A value is required</mat-error>
+          } @else if (parameter.description) {
+            <mat-hint>{{ parameter.description }}</mat-hint>
+          }
+        </mat-form-field>
+      }
+    </mat-dialog-content>
+
+    <mat-dialog-actions align="end">
+      <button mat-button type="button" [mat-dialog-close]="null">Cancel</button>
+      <button mat-flat-button type="submit">
+        <mat-icon>play_arrow</mat-icon>
+        Continue
+      </button>
+    </mat-dialog-actions>
+  </form>
+</section>

@@ -1,0 +1,119 @@
+<mat-drawer-container class="app-container" autosize>
+  <mat-drawer-content>
+    <mat-toolbar class="toolbar" role="banner">
+      <a class="brand" href="/" aria-label="TaskPad dashboard">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="taskpad-icon.png" alt="" />
+        </span>
+        <span>TaskPad</span>
+      </a>
+
+      <span class="toolbar-spacer"></span>
+
+      <button
+        class="theme-menu-trigger"
+        mat-icon-button
+        type="button"
+        [attr.aria-label]="'Theme: ' + themeLabel()"
+        [matMenuTriggerFor]="themeMenu"
+        [matTooltip]="'Theme: ' + themeLabel()"
+      >
+        <mat-icon>{{ themeIcon() }}</mat-icon>
+      </button>
+      <mat-menu #themeMenu="matMenu" xPosition="before">
+        @for (option of themeOptions; track option.value) {
+          <button
+            mat-menu-item
+            type="button"
+            role="menuitemradio"
+            [attr.aria-checked]="theme.mode() === option.value"
+            (click)="selectTheme(option.value)"
+          >
+            <mat-icon>{{ option.icon }}</mat-icon>
+            <span class="theme-option-label">{{ option.label }}</span>
+          </button>
+        }
+      </mat-menu>
+
+      @if (store.selectedProfile()) {
+        <mat-form-field class="profile-select" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Profile</mat-label>
+          <mat-select
+            panelClass="profile-select-panel"
+            [hideSingleSelectionIndicator]="true"
+            [value]="store.selectedProfile()!.id"
+            (selectionChange)="selectProfile($event.value)"
+          >
+            <mat-select-trigger>{{ store.selectedProfile()!.name }}</mat-select-trigger>
+            @for (profile of store.profiles(); track profile.id) {
+              <mat-option [value]="profile.id">
+                <span class="profile-option">
+                  <span class="profile-option-name">{{ profile.name }}</span>
+                  <button
+                    class="profile-option-actions"
+                    mat-icon-button
+                    type="button"
+                    [attr.aria-label]="'Actions for ' + profile.name"
+                    [matMenuTriggerFor]="profileOptionMenu"
+                    (click)="stopProfileOptionEvent($event)"
+                    (keydown)="stopProfileOptionEvent($event)"
+                  >
+                    <mat-icon>more_vert</mat-icon>
+                  </button>
+                </span>
+              </mat-option>
+              <mat-menu #profileOptionMenu="matMenu">
+                <button mat-menu-item type="button" (click)="editProfile(profile)">
+                  <mat-icon>edit</mat-icon>
+                  <span>Edit profile</span>
+                </button>
+                <button mat-menu-item type="button" (click)="deleteProfile(profile)">
+                  <mat-icon>delete</mat-icon>
+                  <span>Delete profile</span>
+                </button>
+              </mat-menu>
+            }
+            <mat-option class="create-profile-option" [value]="createProfileOptionValue">
+              <mat-icon>add</mat-icon>
+              Create profile
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+      }
+    </mat-toolbar>
+
+    <router-outlet />
+  </mat-drawer-content>
+
+  <mat-drawer
+    class="run-drawer"
+    mode="over"
+    position="end"
+    [style.width.px]="runDrawerWidth()"
+    [opened]="store.runDrawerOpen()"
+    (closedStart)="store.closeRun()"
+  >
+    <div
+      class="drawer-resize-handle"
+      role="separator"
+      tabindex="0"
+      aria-label="Resize execution logs"
+      aria-orientation="vertical"
+      [attr.aria-valuemin]="minRunDrawerWidth()"
+      [attr.aria-valuemax]="maxRunDrawerWidth()"
+      [attr.aria-valuenow]="runDrawerWidth()"
+      matTooltip="Resize execution logs"
+      matTooltipPosition="right"
+      (pointerdown)="startDrawerResize($event)"
+      (pointermove)="resizeDrawer($event)"
+      (pointerup)="finishDrawerResize($event)"
+      (pointercancel)="finishDrawerResize($event)"
+      (keydown)="resizeDrawerWithKeyboard($event)"
+    >
+      <mat-icon aria-hidden="true">drag_indicator</mat-icon>
+    </div>
+    @if (store.selectedRun(); as run) {
+      <app-log-drawer [runId]="run.id" (closed)="store.closeRun()" />
+    }
+  </mat-drawer>
+</mat-drawer-container>

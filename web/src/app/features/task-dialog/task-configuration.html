@@ -1,0 +1,294 @@
+<section class="task-dialog" aria-labelledby="task-dialog-title">
+  <header class="dialog-header">
+    <div>
+      <h2 id="task-dialog-title" mat-dialog-title>
+        {{ data.task ? 'Edit Task Configuration' : 'Task Configuration' }}
+      </h2>
+      <p>Define the command and execution parameters for this task.</p>
+    </div>
+  </header>
+
+  <form (submit)="save($event)">
+    <mat-dialog-content class="dialog-content">
+      <div class="two-column">
+        <mat-form-field appearance="outline" subscriptSizing="fixed">
+          <mat-label>Task name</mat-label>
+          <input
+            matInput
+            autocomplete="off"
+            placeholder="e.g. Daily data sync"
+            [formField]="taskForm.name"
+          />
+          @if (taskForm.name().touched() && taskForm.name().invalid()) {
+            <mat-error>{{ taskForm.name().errors()[0]?.message }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="fixed">
+          <mat-label>Working directory</mat-label>
+          <input
+            class="code-input"
+            matInput
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="TaskPad process directory"
+            [formField]="taskForm.workingDirectory"
+          />
+        </mat-form-field>
+      </div>
+
+      <mat-form-field appearance="outline" subscriptSizing="fixed">
+        <mat-label>Description</mat-label>
+        <input
+          matInput
+          autocomplete="off"
+          placeholder="Optional description"
+          [formField]="taskForm.description"
+        />
+      </mat-form-field>
+
+      <div class="tags-field">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Tags</mat-label>
+          <mat-chip-grid #tagGrid aria-label="Task tags">
+            @for (tag of model().tags; track tag) {
+              <mat-chip-row [attr.aria-label]="tag" (removed)="removeTag($index)">
+                {{ tag }}
+                <button matChipRemove type="button" [attr.aria-label]="'Remove ' + tag + ' tag'">
+                  <mat-icon>cancel</mat-icon>
+                </button>
+              </mat-chip-row>
+            }
+            <input
+              aria-label="Add task tag"
+              autocomplete="off"
+              placeholder="Add a tag"
+              [matChipInputFor]="tagGrid"
+              [matChipInputSeparatorKeyCodes]="tagSeparators"
+              (matChipInputTokenEnd)="addTag($event)"
+            />
+          </mat-chip-grid>
+          <mat-hint>Press Enter or comma to add a tag</mat-hint>
+        </mat-form-field>
+        @if (tagError()) {
+          <p class="tag-error" role="alert">{{ tagError() }}</p>
+        }
+      </div>
+
+      <div class="field-group script-group">
+        <div class="field-label-row">
+          <label class="section-label" for="shell-script">Shell script</label>
+          <span class="language-badge">BASH</span>
+        </div>
+        <mat-form-field appearance="outline" subscriptSizing="fixed">
+          <textarea
+            class="code-input shell-script"
+            id="shell-script"
+            matInput
+            rows="7"
+            spellcheck="false"
+            placeholder="#!/bin/bash&#10;echo 'Starting task…'"
+            [formField]="taskForm.command"
+          ></textarea>
+          @if (taskForm.command().touched() && taskForm.command().invalid()) {
+            <mat-error>{{ taskForm.command().errors()[0]?.message }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <mat-divider />
+
+      <section class="environment-section" aria-labelledby="environment-heading">
+        <div class="environment-heading">
+          <div>
+            <h3 id="environment-heading">Environment variables</h3>
+            <p>Override variables inherited by TaskPad.</p>
+          </div>
+          <button mat-button type="button" (click)="addEnvironmentEntry()">
+            <mat-icon>add</mat-icon>
+            Add row
+          </button>
+        </div>
+
+        <div class="environment-list">
+          @for (entry of taskForm.environment; track $index) {
+            <div class="environment-row">
+              <mat-form-field appearance="outline" subscriptSizing="fixed">
+                <mat-label>Key</mat-label>
+                <input
+                  class="code-input"
+                  matInput
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-label="Environment variable key"
+                  [formField]="entry.key"
+                />
+                @if (entry.key().touched() && entry.key().invalid()) {
+                  <mat-error>{{ entry.key().errors()[0]?.message }}</mat-error>
+                }
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="fixed">
+                <mat-label>Value</mat-label>
+                <input
+                  class="code-input"
+                  matInput
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-label="Environment variable value"
+                  [formField]="entry.value"
+                />
+              </mat-form-field>
+              <button
+                class="remove-environment"
+                mat-icon-button
+                type="button"
+                aria-label="Remove environment variable"
+                matTooltip="Remove variable"
+                (click)="removeEnvironmentEntry($index)"
+              >
+                <mat-icon>delete</mat-icon>
+              </button>
+            </div>
+          } @empty {
+            <p class="empty-environment">No environment overrides. Add a row when needed.</p>
+          }
+        </div>
+      </section>
+      @if (environmentError()) {
+        <p class="environment-error" role="alert">{{ environmentError() }}</p>
+      }
+
+      <mat-divider />
+
+      <section class="parameter-section" aria-labelledby="parameter-heading">
+        <div class="parameter-heading">
+          <div>
+            <h3 id="parameter-heading">Run parameters</h3>
+            <p>Values requested when this task starts and exposed as environment variables.</p>
+          </div>
+          <button
+            mat-button
+            type="button"
+            [disabled]="model().parameters.length >= 32"
+            (click)="addParameter()"
+          >
+            <mat-icon>add</mat-icon>
+            Add parameter
+          </button>
+        </div>
+
+        <div class="parameter-list">
+          @for (parameter of taskForm.parameters; track $index) {
+            <div class="parameter-row">
+              <div class="parameter-fields">
+                <mat-form-field appearance="outline" subscriptSizing="fixed">
+                  <mat-label>Variable name</mat-label>
+                  <input
+                    class="code-input"
+                    matInput
+                    autocomplete="off"
+                    spellcheck="false"
+                    [formField]="parameter.name"
+                  />
+                  @if (parameter.name().touched() && parameter.name().invalid()) {
+                    <mat-error>{{ parameter.name().errors()[0]?.message }}</mat-error>
+                  }
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="fixed">
+                  <mat-label>Description</mat-label>
+                  <input matInput autocomplete="off" [formField]="parameter.description" />
+                </mat-form-field>
+                <button
+                  class="remove-parameter"
+                  mat-icon-button
+                  type="button"
+                  aria-label="Remove run parameter"
+                  matTooltip="Remove parameter"
+                  (click)="removeParameter($index)"
+                >
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </div>
+              <div class="parameter-options">
+                <mat-form-field appearance="outline" subscriptSizing="fixed">
+                  <mat-label>Default value</mat-label>
+                  <input
+                    class="code-input"
+                    matInput
+                    autocomplete="off"
+                    spellcheck="false"
+                    [readOnly]="model().parameters[$index].secret"
+                    [formField]="parameter.defaultValue"
+                  />
+                  @if (model().parameters[$index].secret) {
+                    <mat-hint>Secret values are never stored as defaults</mat-hint>
+                  }
+                </mat-form-field>
+                <mat-checkbox
+                  [checked]="model().parameters[$index].required"
+                  (change)="setParameterRequired($index, $event.checked)"
+                >
+                  Required
+                </mat-checkbox>
+                <mat-checkbox
+                  [checked]="model().parameters[$index].secret"
+                  (change)="setParameterSecret($index, $event.checked)"
+                >
+                  Secret
+                </mat-checkbox>
+              </div>
+            </div>
+          } @empty {
+            <p class="empty-parameters">No values will be requested before this task runs.</p>
+          }
+        </div>
+      </section>
+      @if (parameterError()) {
+        <p class="parameter-error" role="alert">{{ parameterError() }}</p>
+      }
+
+      <mat-divider />
+
+      <div class="execution-options">
+        <mat-form-field class="timeout-field" appearance="outline" subscriptSizing="fixed">
+          <mat-label>Timeout</mat-label>
+          <input matInput type="number" [formField]="taskForm.timeoutSeconds" />
+          <span matTextSuffix>seconds</span>
+          <mat-hint>Use 0 for no timeout</mat-hint>
+        </mat-form-field>
+
+        <div class="execution-setting">
+          <mat-slide-toggle [checked]="model().enabled" (change)="setEnabled($event.checked)">
+            Enabled
+          </mat-slide-toggle>
+          <small>Available to run from the dashboard</small>
+        </div>
+
+        <div class="execution-setting">
+          <mat-checkbox
+            [checked]="model().askForConfirmation"
+            (change)="setAskForConfirmation($event.checked)"
+          >
+            Ask for confirmation
+          </mat-checkbox>
+          <small>Confirm before starting this task</small>
+        </div>
+
+        <div class="execution-setting">
+          <mat-checkbox [checked]="model().requiresSudo" (change)="setRequiresSudo($event.checked)">
+            Run with sudo
+          </mat-checkbox>
+          <small>Prompt for your password when starting</small>
+        </div>
+      </div>
+    </mat-dialog-content>
+
+    <mat-dialog-actions align="end">
+      <button mat-button type="button" mat-dialog-close>Cancel</button>
+      <button mat-flat-button type="submit" [disabled]="taskForm().invalid()">
+        <mat-icon>check</mat-icon>
+        {{ data.task ? 'Save changes' : 'Save task' }}
+      </button>
+    </mat-dialog-actions>
+  </form>
+</section>

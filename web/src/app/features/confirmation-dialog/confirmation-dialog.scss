@@ -1,0 +1,20 @@
+:host {
+  display: block;
+}
+
+mat-dialog-content p {
+  color: var(--mat-sys-on-surface-variant);
+  margin: 0;
+  max-width: 32rem;
+}
+
+mat-dialog-actions {
+  gap: 0.5rem;
+}
+
+.confirm-button.destructive {
+  --mat-button-filled-container-color: var(--mat-sys-error);
+  --mat-button-filled-label-text-color: var(--mat-sys-on-error);
+  --mat-button-filled-ripple-color: color-mix(in srgb, var(--mat-sys-on-error) 16%, transparent);
+  --mat-button-filled-state-layer-color: var(--mat-sys-on-error);
+}
