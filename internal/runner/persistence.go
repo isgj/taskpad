@@ -45,10 +45,25 @@ func newHistoryStore(directory string) (*historyStore, error) {
 }
 
 func (r *Runner) persist(state *runState) error {
+	return r.persistState(state, false)
+}
+
+func (r *Runner) persistActive(state *runState) error {
+	return r.persistState(state, true)
+}
+
+func (r *Runner) persistState(state *runState, activeOnly bool) error {
 	if r.storage == nil {
 		return nil
 	}
+	state.persistMu.Lock()
+	defer state.persistMu.Unlock()
+
 	state.mu.Lock()
+	if activeOnly && state.run.Status != domain.RunRunning {
+		state.mu.Unlock()
+		return nil
+	}
 	document := historyDocument{
 		Run:            state.run,
 		Events:         make([]storedEvent, len(state.events)),

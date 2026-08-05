@@ -2,6 +2,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -396,7 +397,15 @@ func (s *Server) runEvents(w http.ResponseWriter, request *http.Request) {
 }
 
 func writeSSE(writer io.Writer, event domain.Event) bool {
-	_, err := fmt.Fprintf(writer, "id: %d\nevent: %s\ndata: %s\n\n", event.ID, event.Type, event.Data)
+	if _, err := fmt.Fprintf(writer, "id: %d\nevent: %s\n", event.ID, event.Type); err != nil {
+		return false
+	}
+	for _, line := range bytes.Split(event.Data, []byte{'\n'}) {
+		if _, err := fmt.Fprintf(writer, "data: %s\n", line); err != nil {
+			return false
+		}
+	}
+	_, err := io.WriteString(writer, "\n")
 	return err == nil
 }
 

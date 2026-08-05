@@ -50,8 +50,8 @@ func (r *Runner) execute(
 	}
 	command.Env = mergedEnvironment(state.executionEnvironment)
 
-	command.Stdout = runLogWriter{state: state, stream: "stdout", maxBytes: r.config.MaxLogBytes}
-	command.Stderr = runLogWriter{state: state, stream: "stderr", maxBytes: r.config.MaxLogBytes}
+	command.Stdout = runLogWriter{runner: r, state: state, stream: "stdout"}
+	command.Stderr = runLogWriter{runner: r, state: state, stream: "stderr"}
 	if err := command.Start(); err != nil {
 		closePasswordInput(passwordInput)
 		if state.run.Task.WorkingDirectory != "" {

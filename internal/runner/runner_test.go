@@ -491,6 +491,66 @@ func TestPersistentRunnerReloadsCompletedRunAndEvents(t *testing.T) {
 	}
 }
 
+func TestPersistentRunnerCheckpointsActiveRunOutput(t *testing.T) {
+	directory := t.TempDir()
+	config := Config{
+		MaxHistory:         10,
+		MaxLogBytes:        4096,
+		CheckpointInterval: 10 * time.Millisecond,
+		TerminationGrace:   50 * time.Millisecond,
+	}
+	runs, err := NewPersistent(config, directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := testTask(
+		"14141414-1414-4414-8414-141414141414",
+		"Active checkpoint",
+		`printf 'checkpointed output\n'; sleep 30`,
+	)
+	task.Parameters = []domain.TaskParameter{}
+	run, err := runs.Start(testProfile(), task, StartOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		shutdownContext, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if err := runs.Shutdown(shutdownContext); err != nil {
+			t.Errorf("clean up active run: %v", err)
+		}
+	})
+
+	waitForOutput(t, runs, run.ID, "checkpointed output")
+	document := waitForPersistedOutput(t, runs.storage, run.ID, "checkpointed output")
+	if document.Run.Status != domain.RunRunning {
+		t.Fatalf("checkpointed status = %q, want %q", document.Run.Status, domain.RunRunning)
+	}
+
+	recoveryDirectory := t.TempDir()
+	recoveryStorage, err := newHistoryStore(recoveryDirectory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := recoveryStorage.save(document); err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := NewPersistent(config, recoveryDirectory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recoveredRun, err := recovered.Get(run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recoveredRun.Status != domain.RunFailed {
+		t.Fatalf("recovered status = %q, want %q", recoveredRun.Status, domain.RunFailed)
+	}
+	if output := retainedOutput(t, recovered, run.ID); !strings.Contains(output, "checkpointed output") {
+		t.Fatalf("recovered output = %q", output)
+	}
+}
+
 func TestPersistentRunnerMarksInterruptedRunFailed(t *testing.T) {
 	directory := t.TempDir()
 	storage, err := newHistoryStore(directory)
@@ -538,6 +598,41 @@ func TestPersistentRunnerMarksInterruptedRunFailed(t *testing.T) {
 	if output := retainedOutput(t, reloaded, run.ID); !strings.Contains(output, "stopped before this run finished") {
 		t.Fatalf("interrupted output = %q", output)
 	}
+}
+
+func waitForPersistedOutput(t *testing.T, storage *historyStore, id, wanted string) historyDocument {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		document, err := storage.load(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		output := storedOutput(t, document)
+		if strings.Contains(output, wanted) {
+			return document
+		}
+		if !time.Now().Before(deadline) {
+			t.Fatalf("persisted output = %q, want %q", output, wanted)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func storedOutput(t *testing.T, document historyDocument) string {
+	t.Helper()
+	var output strings.Builder
+	for _, event := range document.Events {
+		if event.Type != "log" {
+			continue
+		}
+		var entry domain.LogEntry
+		if err := json.Unmarshal(event.Data, &entry); err != nil {
+			t.Fatal(err)
+		}
+		output.WriteString(entry.Text)
+	}
+	return output.String()
 }
 
 func retainedOutput(t *testing.T, runs *Runner, id string) string {

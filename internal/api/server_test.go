@@ -370,6 +370,27 @@ func TestRunEventsSSE(t *testing.T) {
 	}
 }
 
+func TestWriteSSEEncodesEachMultilineDataLine(t *testing.T) {
+	t.Parallel()
+
+	event := domain.Event{
+		ID:   7,
+		Type: "log",
+		Data: json.RawMessage(`{
+  "stream": "stderr",
+  "text": "persisted output\n"
+}`),
+	}
+	var output bytes.Buffer
+	if !writeSSE(&output, event) {
+		t.Fatal("writeSSE() failed")
+	}
+	want := "id: 7\nevent: log\ndata: {\ndata:   \"stream\": \"stderr\",\ndata:   \"text\": \"persisted output\\n\"\ndata: }\n\n"
+	if output.String() != want {
+		t.Fatalf("writeSSE() = %q, want %q", output.String(), want)
+	}
+}
+
 func testServer(t *testing.T) (http.Handler, *profile.Store) {
 	t.Helper()
 	profiles, runs := testDependencies(t)

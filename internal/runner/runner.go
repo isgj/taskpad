@@ -30,12 +30,13 @@ var (
 )
 
 type Config struct {
-	MaxHistory       int
-	MaxLogBytes      int
-	SubscriberQueue  int
-	TerminationGrace time.Duration
-	AllowSudo        bool
-	SudoExecutable   string
+	MaxHistory         int
+	MaxLogBytes        int
+	SubscriberQueue    int
+	CheckpointInterval time.Duration
+	TerminationGrace   time.Duration
+	AllowSudo          bool
+	SudoExecutable     string
 }
 
 type StartOptions struct {
@@ -65,6 +66,9 @@ type Runner struct {
 
 type runState struct {
 	mu                   sync.Mutex
+	persistMu            sync.Mutex
+	checkpointTimer      *time.Timer
+	checkpointDirty      bool
 	run                  domain.Run
 	events               []domain.Event
 	logBytes             int
@@ -85,6 +89,9 @@ func New(config Config) *Runner {
 	}
 	if config.SubscriberQueue <= 0 {
 		config.SubscriberQueue = 128
+	}
+	if config.CheckpointInterval <= 0 {
+		config.CheckpointInterval = time.Second
 	}
 	if config.TerminationGrace <= 0 {
 		config.TerminationGrace = 2 * time.Second
@@ -331,6 +338,11 @@ func (r *Runner) Subscribe(id string, afterID int64) (Subscription, error) {
 
 func (r *Runner) finish(state *runState, activeKey string, status domain.RunStatus, exitCode *int, runErr error) {
 	state.mu.Lock()
+	if state.checkpointTimer != nil {
+		state.checkpointTimer.Stop()
+		state.checkpointTimer = nil
+	}
+	state.checkpointDirty = false
 	if runErr != nil && state.run.PID == nil {
 		state.appendLogLocked(r.config.MaxLogBytes, domain.LogEntry{Stream: "stderr", Text: runErr.Error() + "\n"})
 	}
@@ -379,14 +391,14 @@ func (r *Runner) pruneLocked() {
 }
 
 type runLogWriter struct {
-	state    *runState
-	stream   string
-	maxBytes int
+	runner *Runner
+	state  *runState
+	stream string
 }
 
 func (w runLogWriter) Write(data []byte) (int, error) {
 	if len(data) > 0 {
-		w.state.appendLog(w.maxBytes, domain.LogEntry{Stream: w.stream, Text: string(data)})
+		w.runner.appendLog(w.state, domain.LogEntry{Stream: w.stream, Text: string(data)})
 	}
 	return len(data), nil
 }
@@ -397,10 +409,41 @@ func (s *runState) snapshot() domain.Run {
 	return s.run
 }
 
-func (s *runState) appendLog(maxBytes int, entry domain.LogEntry) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.appendLogLocked(maxBytes, entry)
+func (r *Runner) appendLog(state *runState, entry domain.LogEntry) {
+	state.mu.Lock()
+	state.appendLogLocked(r.config.MaxLogBytes, entry)
+	if r.storage != nil {
+		state.checkpointDirty = true
+		r.scheduleCheckpointLocked(state)
+	}
+	state.mu.Unlock()
+}
+
+func (r *Runner) scheduleCheckpointLocked(state *runState) {
+	if r.storage == nil || state.checkpointTimer != nil || state.run.Status != domain.RunRunning {
+		return
+	}
+	state.checkpointTimer = time.AfterFunc(r.config.CheckpointInterval, func() {
+		r.checkpoint(state)
+	})
+}
+
+func (r *Runner) checkpoint(state *runState) {
+	state.mu.Lock()
+	state.checkpointDirty = false
+	state.mu.Unlock()
+
+	err := r.persistActive(state)
+	if err != nil {
+		slog.Error("unable to checkpoint active run", "run_id", state.run.ID, "error", err)
+	}
+
+	state.mu.Lock()
+	state.checkpointTimer = nil
+	if err != nil || state.checkpointDirty {
+		r.scheduleCheckpointLocked(state)
+	}
+	state.mu.Unlock()
 }
 
 func (s *runState) appendLogLocked(maxBytes int, entry domain.LogEntry) {
